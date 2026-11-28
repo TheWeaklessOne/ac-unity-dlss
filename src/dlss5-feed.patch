@@ -1,0 +1,83 @@
+diff --git a/src/dlss5-feed.cpp b/src/dlss5-feed.cpp
+index 7045857..c7899a4 100644
+--- a/src/dlss5-feed.cpp
++++ b/src/dlss5-feed.cpp
+@@ -1,4 +1,4 @@
+-﻿// dlss5-feed - ReShade add-on
++// dlss5-feed - ReShade add-on
+ //
+ // Makes DLSS 5 neural rendering work in a D3D11, D3D12, Vulkan or OpenGL game that has
+ // no DLSS of its own.
+@@ -1297,6 +1297,11 @@ static const char *kSlotName[SLOT_COUNT] = { "Color", "Output", "Depth", "MV", "
+ 
+ static const char *kEffectFile     = "DLSS5_Feed.fx";
+ static const char *kTechnique      = "DLSS5_Feed";
++// ACU hook interface: jitter in render pixels, armed -1 no hook / 0 skip / 1 feed, reset request.
++extern "C" __declspec(dllexport) volatile float acu_jitter[2] = {0.0f, 0.0f};
++extern "C" __declspec(dllexport) volatile LONG  acu_armed = -1;
++extern "C" __declspec(dllexport) volatile LONG  acu_reset = 0;
++extern "C" __declspec(dllexport) volatile LONG  acu_delivered = 0;   // frames that reached the render target
+ // Known motion-vector providers, keyed by the DLSS5_MV_PROVIDER value DLSS5_Feed.fx
+ // was compiled with (0 texMotionVectors, 1 Launchpad, 2 VORT, 3 LumeniteFX Kernel,
+ // 4 LumeniteFX QuantMotion). Name checks only, for the status line and a mismatch
+@@ -6827,8 +6832,8 @@ static void FeedFrame12(reshade::api::effect_runtime *rt, reshade::api::command_
+                 ep.pInDepth          = depth;   // the effect textures themselves: zero-copy
+                 ep.pInMotionVectors  = mv;
+                 ep.pInBiasCurrentColorMask = g.mask_ok ? mask : nullptr;   // the shader's validation mask
+-                ep.InJitterOffsetX   = 0.0f;
+-                ep.InJitterOffsetY   = 0.0f;
++                ep.InJitterOffsetX   = acu_jitter[0];
++                ep.InJitterOffsetY   = acu_jitter[1];
+                 ep.InRenderSubrectDimensions.Width  = g.width;
+                 ep.InRenderSubrectDimensions.Height = g.height;
+                 ep.InReset           = reset;
+@@ -7322,8 +7327,8 @@ static void FeedFrameVk(reshade::api::effect_runtime *rt, reshade::api::command_
+                 ep.pInDepth          = g.tex12[SLOT_DEPTH];
+                 ep.pInMotionVectors  = g.tex12[SLOT_MV];
+                 ep.pInBiasCurrentColorMask = g.mask_ok ? g.tex12[SLOT_MASK] : nullptr;   // the shader's validation mask
+-                ep.InJitterOffsetX   = 0.0f;
+-                ep.InJitterOffsetY   = 0.0f;
++                ep.InJitterOffsetX   = acu_jitter[0];
++                ep.InJitterOffsetY   = acu_jitter[1];
+                 ep.InRenderSubrectDimensions.Width  = g.width;
+                 ep.InRenderSubrectDimensions.Height = g.height;
+                 ep.InReset           = reset;
+@@ -7839,8 +7844,8 @@ static void FeedFrameGl(reshade::api::effect_runtime *rt, reshade::api::command_
+                 ep.pInDepth          = g.tex12[SLOT_DEPTH];
+                 ep.pInMotionVectors  = g.tex12[SLOT_MV];
+                 ep.pInBiasCurrentColorMask = g.mask_ok ? g.tex12[SLOT_MASK] : nullptr;   // the shader's validation mask
+-                ep.InJitterOffsetX   = 0.0f;
+-                ep.InJitterOffsetY   = 0.0f;
++                ep.InJitterOffsetX   = acu_jitter[0];
++                ep.InJitterOffsetY   = acu_jitter[1];
+                 ep.InRenderSubrectDimensions.Width  = g.width;
+                 ep.InRenderSubrectDimensions.Height = g.height;
+                 ep.InReset           = reset;
+@@ -8133,8 +8138,8 @@ static void FeedFrame11(reshade::api::effect_runtime *rt, reshade::api::command_
+                 ep.pInBiasCurrentColorMask = g.mask_ok ? g.tex12[SLOT_MASK] : nullptr;   // the shader's validation mask
+                 // Jitter in render-pixel units, as the SDK asks. Only the synthetic-jitter path
+                 // ever has one; the sign is what jitter_sign is for (see the README).
+-                ep.InJitterOffsetX   = g.sr_active ? static_cast<float>(g_cfg.jitter_sign) * g.jitter_x : 0.0f;
+-                ep.InJitterOffsetY   = g.sr_active ? static_cast<float>(g_cfg.jitter_sign) * g.jitter_y : 0.0f;
++                ep.InJitterOffsetX   = g.sr_active ? static_cast<float>(g_cfg.jitter_sign) * g.jitter_x : acu_jitter[0];
++                ep.InJitterOffsetY   = g.sr_active ? static_cast<float>(g_cfg.jitter_sign) * g.jitter_y : acu_jitter[1];
+                 ep.InRenderSubrectDimensions.Width  = g.width;
+                 ep.InRenderSubrectDimensions.Height = g.height;
+                 ep.InReset           = reset;
+@@ -8240,6 +8245,7 @@ static void FeedFrame11(reshade::api::effect_runtime *rt, reshade::api::command_
+                         Breadcrumb("blitting the D3D12 output into the D3D11 backbuffer");
+                         BlitOutputToBackbuffer(ctx, rtv11);
+                         Breadcrumb("D3D11 output blit complete");
++                        InterlockedIncrement(&acu_delivered);
+                         const UINT64 n = ++g.frames_done;
+                         g.consecutive_fails = 0;
+                         if (g.sr_active) ++g.jitter_index;
+@@ -8381,6 +8387,8 @@ static void FeedPollConfig()
+ static void FeedFrame(reshade::api::effect_runtime *rt, reshade::api::command_list *cl, reshade::api::resource_view rtv)
+ {
+     if (!g_cfg.enabled || g.disabled || g_cfg.mode == 0) return;
++    if (acu_armed == 0) return;
++    if (InterlockedExchange(&acu_reset, 0) != 0) g.need_reset = true;
+ 
+     if (!FeedEnter()) return;   // logs the dropped call, with its thread id
+     const reshade::api::device_api api = rt->get_device()->get_api();

@@ -1,0 +1,9 @@
+/build/
+/dist/
+*.obj
+*.lib
+*.exp
+*.pdb
+*.log
+/payload/*.addon64
+/payload/dxgi.dll
