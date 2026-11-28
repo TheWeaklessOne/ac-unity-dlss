@@ -1,0 +1,8 @@
+# AC Unity DLSS
+
+> DLAA and DLSS 5 Neural Rendering for Assassin's Creed Unity (PC, DirectX 11). Replaces the game's TAA with DLAA from the game's own depth and camera, adds real per-character motion vectors by rewriting skinned vertex shaders in memory, and runs Neural Rendering before the UI is drawn. ReShade add-ons; Windows, NVIDIA RTX, single-player. MIT.
+
+- [AGENTS.md](https://github.com/TheWeaklessOne/ac-unity-dlss/blob/main/AGENTS.md): install, verify, troubleshoot and develop; written for AI agents
+- [README.md](https://github.com/TheWeaklessOne/ac-unity-dlss/blob/main/README.md): overview and manual install
+- [manifest.json](https://github.com/TheWeaklessOne/ac-unity-dlss/blob/main/manifest.json): pinned dependencies and SHA-256
+- [Releases](https://github.com/TheWeaklessOne/ac-unity-dlss/releases): installable zip

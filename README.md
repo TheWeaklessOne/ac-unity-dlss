@@ -6,6 +6,22 @@ top. Everything happens before the UI is drawn, so the HUD never goes through th
 
 Status: **experimental**. Single-player only. Tested on one PC (see [Tested on](#tested-on)).
 
+## Three ways in
+
+- **Install it yourself:** follow [Install](#install) below.
+- **Let your AI agent install it:** paste this into Claude Code, Codex or any agent that can run PowerShell on your PC:
+
+  ```text
+  Install the AC Unity DLSS mod from https://github.com/TheWeaklessOne/ac-unity-dlss on this PC.
+  Download the latest release zip, read AGENTS.md in it, and follow its install procedure:
+  run the preflight checks and ask me before removing any existing ReShade or DLSS files.
+  It needs my nvngx_dlssnr.dll: ask me for its path. When it's installed, tell me how to
+  check it works in game (F6 toggles Neural Rendering) and how to uninstall.
+  ```
+
+- **You are an agent:** read [AGENTS.md](AGENTS.md). It has the facts, the install and verify procedure,
+  troubleshooting and safety rules.
+
 ## What is different from other ACU DLSS mods
 
 Generic DLSS and DLSS 5 injectors work on the finished frame, where the HUD is already drawn and motion has to be
