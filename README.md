@@ -100,8 +100,6 @@ does nothing without ACUFixes.
 - Only skinned objects get real motion vectors. Carriages and foliage use camera-only vectors.
 - Shader hashes belong to build 1.5.1. A game update can stop the hook from engaging.
 - Frame rate roughly halves compared with the unmodded game (see the table above).
-- One session on the test PC crashed after about two minutes with an access violation inside `ACU.exe` (no add-on
-  on the stack). Earlier runs went 8 minutes to an hour without a crash. The cause is not known yet.
 - Not tested: the Ubisoft Connect copy, other GPUs, 4K, ultrawide.
 
 ## Tested on
