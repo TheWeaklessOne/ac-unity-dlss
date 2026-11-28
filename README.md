@@ -4,6 +4,8 @@ Assassin's Creed Unity (2014, AnvilNext, DirectX 11) has no DLSS or FSR. This mo
 fed by the game's own depth and camera, adds real motion vectors for characters, and runs DLSS 5 Neural Rendering on
 top. Everything happens before the UI is drawn, so the HUD never goes through the neural model.
 
+Also on Nexus Mods: [AC Unity DLSS](https://www.nexusmods.com/assassinscreedunity/mods/533). Companion pack: [HD UI Icons and Hair](https://www.nexusmods.com/assassinscreedunity/mods/534) (AI-upscaled interface and hair textures).
+
 Status: **experimental**. Single-player only. Tested on one PC (see [Tested on](#tested-on)).
 
 ## Three ways in

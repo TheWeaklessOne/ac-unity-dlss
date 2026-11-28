@@ -6,3 +6,5 @@
 - [README.md](https://github.com/TheWeaklessOne/ac-unity-dlss/blob/main/README.md): overview and manual install
 - [manifest.json](https://github.com/TheWeaklessOne/ac-unity-dlss/blob/main/manifest.json): pinned dependencies and SHA-256
 - [Releases](https://github.com/TheWeaklessOne/ac-unity-dlss/releases): installable zip
+- [Nexus Mods page](https://www.nexusmods.com/assassinscreedunity/mods/533)
+- Related: [HD UI Icons and Hair](https://www.nexusmods.com/assassinscreedunity/mods/534) (AI-upscaled UI and hair textures patched into the .forge archives)
