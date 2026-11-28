@@ -37,6 +37,18 @@ estimated. Here:
   vectors.
 - DLSS runs where the game's TAA used to run, before the UI, so the HUD stays sharp and untouched.
 
+## Screenshots
+
+Same frame in the Saint-Denis market, switched live: `enabled=0/1` in `acu-hook.cfg` (game TAA vs DLAA) and F6
+(Neural Rendering). 2560x1440, crops enlarged 2x. The HUD is identical in all three.
+
+![Roofs and chimneys: the game's TAA smears thin geometry, DLAA keeps it](docs/img/acu-zoom4.png)
+![Facade and market stalls](docs/img/acu-zoom1.png)
+![Barrels and cobblestones next to Arno](docs/img/acu-zoom3.png)
+![Market crowd (people move between captures)](docs/img/acu-zoom2.png)
+
+Full frames: [TAA](docs/img/acu-taa.jpg) / [DLAA](docs/img/acu-dlaa.jpg) / [DLAA + NR](docs/img/acu-nr.jpg).
+
 ## Results at 1440p (RTX 4080 Super)
 
 | Setup | Frame rate in Paris |
