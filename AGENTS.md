@@ -7,11 +7,13 @@ Operating notes for AI agents that install, troubleshoot, review or develop this
 
 A mod for **Assassin's Creed Unity** (PC, Steam app 289650; AnvilNext, DirectX 11) that replaces the game's TAA with
 **NVIDIA DLAA** fed by the game's own depth and camera matrices, adds **per-character motion vectors** (skinned vertex
-shaders are rewritten in memory to also run with the previous frame's bones), and runs **DLSS 5 Neural Rendering**
+shaders are rewritten in memory to also run with the previous frame's bones), and optionally runs **DLSS 5 Neural Rendering**
 on top, all before the UI is drawn.
 
 - Stack, all ReShade add-ons: ReShade 6.8.0 (`dxgi.dll`) → `acu-hook.addon64` (this project) → patched
-  DLSS5-Feeder (`dlss5-feed.addon64`, DLAA) → RenoDX DLSS 5 add-on (`renodx-dlss5.addon64`, NR) → NVIDIA NGX.
+  DLSS5-Feeder (`dlss5-feed.addon64`, DLAA) → NVIDIA NGX. Optional NR: the RenoDX DLSS 5 add-on
+  (`renodx-dlss5.addon64`) hooks the Feeder's DLSS evaluation and runs Neural Rendering. Without it the Feeder runs
+  plain DLAA (verified in game: `feature ready: 2560x1440 DLAA` with no `nvngx_dlssnr.dll`, about 105 fps).
 - `acu-guard.addon64` (this project) keeps ACUFixes' code caves within rel32 reach of `ACU.exe`. Harmless without
   ACUFixes.
 - Single-player only. Status: experimental, v0.1.0. Verified on one PC: Windows 11, RTX 4080 Super, 2560x1440,
@@ -26,10 +28,10 @@ on top, all before the UI is drawn.
 | Game settings file | `Documents\Assassin's Creed Unity\ACU.ini` |
 | Required settings | `AntiAliasingMode=1` (the "FXAA" option, which is really the console TAA path the hook replaces); `WindowMode=1` (borderless) recommended. The installer sets both and backs up `ACU.ini` |
 | GPU | NVIDIA RTX |
-| NR runtime | `nvngx_dlssnr.dll` 310.9.16, **required**, supplied by the user. RTX 50: NVIDIA's signed DLL (SHA-256 `2BC19BC0…`). RTX 20/30/40: the openNR `compat-fp16-310.9.16` build (SHA-256 `CDFA6C1E…`); the signed DLL fails there with `0xbad00001`. Never fetch one from an unofficial mirror on the user's behalf; ask for the file. |
-| Downloaded by the installer | RenoDX DLSS 5 add-on 10.8.0 (RankFTW/rhi-repo release), NVIDIA `nvngx_dlss.dll` 310.9.16 (NVIDIA/DLSS); pinned by SHA-256 |
+| NR runtime (optional) | `nvngx_dlssnr.dll` 310.9.16, only for Neural Rendering, supplied by the user. RTX 50: NVIDIA's signed DLL (SHA-256 `2BC19BC0…`). RTX 20/30/40: the openNR `compat-fp16-310.9.16` build (SHA-256 `CDFA6C1E…`); the signed DLL fails there with `0xbad00001`. Never fetch one from an unofficial mirror on the user's behalf; ask for the file. |
+| Downloaded by the installer | NVIDIA `nvngx_dlss.dll` 310.9.16 (NVIDIA/DLSS); with NR also the RenoDX DLSS 5 add-on 10.8.0 (RankFTW/rhi-repo release); pinned by SHA-256 |
 | Bundled in `payload\` | ReShade 6.8.0 `dxgi.dll` (unmodified, BSD-3), patched DLSS5-Feeder (MIT), this project's add-ons, configs, `reshade-shaders\Shaders\DLSS5_Feed.fx` |
-| Files written to the game folder | everything in `payload\`, `renodx-dlss5.addon64`, `nvngx_dlss.dll`, `nvngx_dlssnr.dll`, `acu-dlss.install.json` (install record) |
+| Files written to the game folder | everything in `payload\`, `nvngx_dlss.dll`, `acu-dlss.install.json` (install record); with NR also `renodx-dlss5.addon64`, `nvngx_dlssnr.dll` |
 
 ## Install procedure
 
@@ -39,19 +41,21 @@ on top, all before the UI is drawn.
    - `status` prints whether `ACU.exe` is the tested build. If not, tell the user the hook may not engage.
    - No `dxgi.dll`, `ReShade.ini`, `reshade-shaders\` or `*.addon64` from another mod is in the game folder. If there
      is, ask before removing anything.
-2. Ask the user for the path to their `nvngx_dlssnr.dll`.
-3. Install: `.\acu-dlss.ps1 install -NrDll "<path>"`. Relay any warning it prints.
+2. Ask the user whether they want DLSS 5 Neural Rendering. If yes, ask for the path to their `nvngx_dlssnr.dll`.
+3. Install: `.\acu-dlss.ps1 install` (DLAA only) or `.\acu-dlss.ps1 install -NrDll "<path>"`. Relay any warning it
+   prints.
 4. Verify after the user plays ~1 minute in Paris (or you launch the game):
    - `acu-hook.log` has `feed exports jitter=` (handshake with the Feeder), `TAA target format`, and periodic
      `N: patched … skin … psfail 0` lines.
    - `dlss5-feed.log` has `feature ready: <width>x<height> DLAA`.
-   - In game, F6 toggles Neural Rendering; `enabled=0` in `acu-hook.cfg` brings back the game's TAA within ~1 s.
+   - With NR installed, F6 toggles Neural Rendering in game; `enabled=0` in `acu-hook.cfg` brings back the game's TAA within ~1 s.
 
 ## Operate
 
 | Goal | How |
 |---|---|
-| NR on/off in game | F6 |
+| NR on/off in game | F6 (only with NR installed) |
+| Add / remove NR (game closed) | `.\acu-dlss.ps1 nr-on -NrDll "<path>"` / `.\acu-dlss.ps1 nr-off` |
 | A/B with the game's TAA | `enabled=0/1` in `acu-hook.cfg` (live) |
 | Character motion vectors off | `vel=0` in `acu-hook.cfg` |
 | NR resolution | `NRResolutionScale` in `ReShade.ini` `[RenoDX.DLSS5]` (0.667 default; 1 = full, slower) |

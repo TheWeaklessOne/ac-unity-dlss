@@ -1,21 +1,24 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-  Install or remove DLAA + DLSS 5 Neural Rendering for Assassin's Creed Unity.
+  Install or remove DLAA (and optional DLSS 5 Neural Rendering) for Assassin's Creed Unity.
 
 .DESCRIPTION
-  acu-dlss.ps1 install   -NrDll <nvngx_dlssnr.dll> [-GamePath <dir>] [-Force]
+  acu-dlss.ps1 install   [-NrDll <nvngx_dlssnr.dll>] [-GamePath <dir>] [-Force]
+  acu-dlss.ps1 nr-on     -NrDll <nvngx_dlssnr.dll> [-GamePath <dir>]
+  acu-dlss.ps1 nr-off    [-GamePath <dir>]
   acu-dlss.ps1 uninstall [-GamePath <dir>]
   acu-dlss.ps1 status    [-GamePath <dir>]
 
-  install copies the files in payload\ into the game folder, downloads the RenoDX DLSS 5 add-on and NVIDIA's
-  nvngx_dlss.dll (both checked against the SHA-256 in manifest.json), copies your nvngx_dlssnr.dll, and sets
-  anti-aliasing to FXAA and the window to borderless in ACU.ini. Nothing already in the game folder is overwritten.
-  uninstall removes exactly the files install wrote and restores the two ACU.ini values.
+  install copies the files in payload\ into the game folder, downloads NVIDIA's nvngx_dlss.dll (checked against the
+  SHA-256 in manifest.json) and sets anti-aliasing to FXAA and the window to borderless in ACU.ini. That is DLAA.
+  With -NrDll it also downloads the RenoDX DLSS 5 add-on (SHA-256 checked) and copies your nvngx_dlssnr.dll for
+  Neural Rendering; nr-on / nr-off add or remove those two files later. Nothing already in the game folder is
+  overwritten. uninstall removes exactly the files install wrote and restores the two ACU.ini values.
 #>
 [CmdletBinding()]
 param(
-    [Parameter(Position = 0)][ValidateSet('install', 'uninstall', 'status')][string]$Command = 'status',
+    [Parameter(Position = 0)][ValidateSet('install', 'uninstall', 'status', 'nr-on', 'nr-off')][string]$Command = 'status',
     [string]$GamePath,
     [string]$NrDll,
     [switch]$Force,
@@ -99,27 +102,62 @@ function Set-IniKeys([string]$Path, $Values) {
     $old
 }
 
+# Neural Rendering is optional: DLAA runs in dlss5-feed.addon64 with nvngx_dlss.dll alone. These two files add NR.
+$NrFiles = @('renodx-dlss5.addon64', 'nvngx_dlssnr.dll')
+
+function Get-Gpus { @(Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name }) }
+
+function Resolve-NrDll([string]$Path, $Gpus) {
+    $Path = (Resolve-Path -LiteralPath $Path).Path
+    $ver = (Get-Item -LiteralPath $Path).VersionInfo
+    if ($ver.ProductName -notmatch 'DLSSNR' -or $ver.FileVersion -notmatch '^310') { throw "$Path is not an nvngx_dlssnr.dll 310.x ($($ver.ProductName) $($ver.FileVersion))." }
+    $known = $Manifest.knownNrDlls.(Get-Sha $Path)
+    if ($known) { Write-Host "nvngx_dlssnr.dll: $known" } else { Write-Warning 'nvngx_dlssnr.dll is not a build this release was checked against; NR may not start.' }
+    if ((Get-AuthenticodeSignature -LiteralPath $Path).Status -eq 'Valid' -and -not ($Gpus -match 'RTX 50')) {
+        Write-Warning "This is NVIDIA's signed NR runtime, which only runs on RTX 50. On RTX 20/30/40 build the compatibility DLL with openNR (see README)."
+    }
+    $Path
+}
+
+function Save-State($State, [string]$Game) { $State | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $Game $StateName) -Encoding UTF8 }
+function Add-Owned($State, [string]$Game, [string]$Path) { $State.files = @($State.files) + [pscustomobject]@{ path = $Path; sha256 = (Get-Sha $Path) }; Save-State $State $Game }
+function Test-NrInstalled($State) { @($State.files | Where-Object { (Split-Path $_.path -Leaf) -eq 'nvngx_dlssnr.dll' }).Count -gt 0 }
+
+function Add-Nr($State, [string]$Game, [string]$Nr) {
+    $foreign = @($NrFiles | Where-Object { Test-Path -LiteralPath (Join-Path $Game $_) })
+    if ($foreign) { throw "Already in the game folder: $($foreign -join ', '). Remove them first." }
+    $renodx = Get-Download 'renodxDlss5'
+    $dst = Join-Path $Game 'renodx-dlss5.addon64'
+    Expand-Member $renodx $Manifest.downloads.renodxDlss5.member $dst
+    if ((Get-Sha $dst) -ne $Manifest.downloads.renodxDlss5.memberSha256) { Remove-Item -LiteralPath $dst; throw 'Unexpected renodx-dlss5 build.' }
+    Add-Owned $State $Game $dst
+    Copy-Item -LiteralPath $Nr -Destination (Join-Path $Game 'nvngx_dlssnr.dll'); Add-Owned $State $Game (Join-Path $Game 'nvngx_dlssnr.dll')
+}
+
+function Remove-Nr($State, [string]$Game) {
+    $keep = @()
+    foreach ($f in @($State.files)) {
+        if ($NrFiles -notcontains (Split-Path $f.path -Leaf)) { $keep += $f; continue }
+        if (-not (Test-Path -LiteralPath $f.path)) { continue }
+        if ((Get-Sha $f.path) -ne $f.sha256) { Write-Warning "$($f.path) changed since install; left in place."; $keep += $f; continue }
+        Remove-Item -LiteralPath $f.path -Force
+    }
+    $State.files = $keep
+    Save-State $State $Game
+}
+
 function Install-Mod {
     $game = Find-Game
     Assert-GameClosed
     if (Read-State $game) { throw "Already installed in $game. Run uninstall first." }
-    if (-not $NrDll) { throw 'Pass your nvngx_dlssnr.dll with -NrDll (see README: it is not included).' }
-    $NrDll = (Resolve-Path -LiteralPath $NrDll).Path
 
-    $gpus = @(Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name })
+    $gpus = Get-Gpus
     if (-not ($gpus -match 'NVIDIA.*RTX') -and -not $Force) { throw "DLSS needs an NVIDIA RTX GPU (found: $($gpus -join ', ')). -Force skips this check." }
     $exeSha = Get-Sha (Join-Path $game $Manifest.game.exe)
     if ($exeSha -ne $Manifest.game.testedExeSha256) { Write-Warning "ACU.exe is not the tested Steam 1.5.1 build. The hook may not find the game's shaders." }
+    $nr = if ($NrDll) { Resolve-NrDll $NrDll $gpus } else { $null }
 
-    $ver = (Get-Item -LiteralPath $NrDll).VersionInfo
-    if ($ver.ProductName -notmatch 'DLSSNR' -or $ver.FileVersion -notmatch '^310') { throw "$NrDll is not an nvngx_dlssnr.dll 310.x ($($ver.ProductName) $($ver.FileVersion))." }
-    $known = $Manifest.knownNrDlls.(Get-Sha $NrDll)
-    if ($known) { Write-Host "nvngx_dlssnr.dll: $known" } else { Write-Warning 'nvngx_dlssnr.dll is not a build this release was checked against; NR may not start.' }
-    if ((Get-AuthenticodeSignature -LiteralPath $NrDll).Status -eq 'Valid' -and -not ($gpus -match 'RTX 50')) {
-        Write-Warning "This is NVIDIA's signed NR runtime, which only runs on RTX 50. On RTX 20/30/40 build the compatibility DLL with openNR (see README)."
-    }
-
-    $targets = @($Manifest.payload.PSObject.Properties | ForEach-Object { $_.Name }) + 'renodx-dlss5.addon64', 'nvngx_dlss.dll', 'nvngx_dlssnr.dll'
+    $targets = @($Manifest.payload.PSObject.Properties | ForEach-Object { $_.Name }) + 'nvngx_dlss.dll' + $(if ($nr) { $NrFiles } else { @() })
     $foreign = @($targets | Where-Object { Test-Path -LiteralPath (Join-Path $game $_) })
     if ($foreign) { throw "Already in the game folder (another ReShade/DLSS mod?): $($foreign -join ', '). Remove them first." }
     foreach ($p in $Manifest.payload.PSObject.Properties) {
@@ -128,28 +166,20 @@ function Install-Mod {
         if ((Get-Sha $f) -ne $p.Value) { Write-Warning "payload\$($p.Name) differs from the v$($Manifest.version) release." }
     }
 
-    $renodx = Get-Download 'renodxDlss5'
     $dlss = Get-Download 'dlss'
     if ((Get-AuthenticodeSignature -LiteralPath $dlss).Status -ne 'Valid') { throw 'nvngx_dlss.dll signature is not valid.' }
 
-    $state = [ordered]@{ format = 1; version = $Manifest.version; game = $game; files = @(); ini = $null }
-    $statePath = Join-Path $game $StateName
-    function Save-State { $state | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $statePath -Encoding UTF8 }
-    function Add-Owned([string]$Path) { $state.files += [ordered]@{ path = $Path; sha256 = (Get-Sha $Path) }; Save-State }
-    Save-State
+    $state = [ordered]@{ format = 1; version = $Manifest.version; game = $game; files = @(); ini = $null; complete = $false }
+    Save-State $state $game
 
     foreach ($p in $Manifest.payload.PSObject.Properties) {
         $dst = Join-Path $game $p.Name
         New-Item -ItemType Directory -Force -Path (Split-Path $dst) | Out-Null
         Copy-Item -LiteralPath (Join-Path $Payload $p.Name) -Destination $dst
-        Add-Owned $dst
+        Add-Owned $state $game $dst
     }
-    $dst = Join-Path $game 'renodx-dlss5.addon64'
-    Expand-Member $renodx $Manifest.downloads.renodxDlss5.member $dst
-    if ((Get-Sha $dst) -ne $Manifest.downloads.renodxDlss5.memberSha256) { throw 'Unexpected renodx-dlss5 build.' }
-    Add-Owned $dst
-    Copy-Item -LiteralPath $dlss -Destination (Join-Path $game 'nvngx_dlss.dll'); Add-Owned (Join-Path $game 'nvngx_dlss.dll')
-    Copy-Item -LiteralPath $NrDll -Destination (Join-Path $game 'nvngx_dlssnr.dll'); Add-Owned (Join-Path $game 'nvngx_dlssnr.dll')
+    Copy-Item -LiteralPath $dlss -Destination (Join-Path $game 'nvngx_dlss.dll'); Add-Owned $state $game (Join-Path $game 'nvngx_dlss.dll')
+    if ($nr) { Add-Nr $state $game $nr }
 
     # "FXAA" in ACU is the console TAA path: the only mode that renders jittered frames with a TAA pass to replace.
     # Borderless: in exclusive fullscreen one Alt-Tab halves the frame rate for the rest of the session, mods or not.
@@ -160,8 +190,27 @@ function Install-Mod {
     }
     else { Write-Warning 'ACU.ini not found. Start the game once without the mod, or set Anti-aliasing to FXAA and the window to borderless in the options.' }
     $state.complete = $true
-    Save-State
-    "Installed in $game. F6 in game turns DLSS 5 Neural Rendering on and off."
+    Save-State $state $game
+    if ($nr) { "Installed in $game with DLAA and DLSS 5 Neural Rendering. F6 in game turns NR on and off." }
+    else { "Installed in $game with DLAA. To add DLSS 5 Neural Rendering later: .\acu-dlss.ps1 nr-on -NrDll <path>" }
+}
+
+function Set-Nr([bool]$On) {
+    $game = Find-Game
+    Assert-GameClosed
+    $state = Read-State $game
+    if (-not $state) { throw "No installation record in $game. Install first." }
+    if ($On) {
+        if (Test-NrInstalled $state) { return 'Neural Rendering is already installed.' }
+        if (-not $NrDll) { throw 'Pass your nvngx_dlssnr.dll with -NrDll (see README: it is not included).' }
+        Add-Nr $state $game (Resolve-NrDll $NrDll (Get-Gpus))
+        'Neural Rendering added. F6 in game turns it on and off.'
+    }
+    else {
+        if (-not (Test-NrInstalled $state)) { return 'Neural Rendering is not installed.' }
+        Remove-Nr $state $game
+        'Neural Rendering removed. DLAA stays.'
+    }
 }
 
 function Uninstall-Mod {
@@ -191,6 +240,7 @@ function Show-Status {
     $state = Read-State $game
     "Game: $game"
     "Installed: $(if ($state) { "yes (v$($state.version))" } else { 'no' })"
+    if ($state) { "Neural Rendering: $(if (Test-NrInstalled $state) { 'installed (F6 toggles it)' } else { 'not installed (DLAA only)' })" }
     "ACU.exe tested build: $((Get-Sha (Join-Path $game $Manifest.game.exe)) -eq $Manifest.game.testedExeSha256)"
 }
 
@@ -198,4 +248,6 @@ switch ($Command) {
     'install' { Install-Mod }
     'uninstall' { Uninstall-Mod }
     'status' { Show-Status }
+    'nr-on' { Set-Nr $true }
+    'nr-off' { Set-Nr $false }
 }

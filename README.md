@@ -1,8 +1,9 @@
 # AC Unity DLSS: DLAA and DLSS 5 Neural Rendering for Assassin's Creed Unity
 
 Assassin's Creed Unity (2014, AnvilNext, DirectX 11) has no DLSS or FSR. This mod replaces the game's TAA with DLAA
-fed by the game's own depth and camera, adds real motion vectors for characters, and runs DLSS 5 Neural Rendering on
-top. Everything happens before the UI is drawn, so the HUD never goes through the neural model.
+fed by the game's own depth and camera and adds real motion vectors for characters. DLSS 5 Neural Rendering on top is
+optional: install without it for plain DLAA, or add it later. Everything happens before the UI is drawn, so the HUD
+never goes through DLSS.
 
 Also on Nexus Mods: [AC Unity DLSS](https://www.nexusmods.com/assassinscreedunity/mods/533). Companion pack: [HD UI Icons and Hair](https://www.nexusmods.com/assassinscreedunity/mods/534) (AI-upscaled interface and hair textures).
 
@@ -17,8 +18,9 @@ Status: **experimental**. Single-player only. Tested on one PC (see [Tested on](
   Install the AC Unity DLSS mod from https://github.com/TheWeaklessOne/ac-unity-dlss on this PC.
   Download the latest release zip, read AGENTS.md in it, and follow its install procedure:
   run the preflight checks and ask me before removing any existing ReShade or DLSS files.
-  It needs my nvngx_dlssnr.dll: ask me for its path. When it's installed, tell me how to
-  check it works in game (F6 toggles Neural Rendering) and how to uninstall.
+  Ask me whether I want DLSS 5 Neural Rendering; if yes, ask for the path to my nvngx_dlssnr.dll,
+  otherwise install DLAA only. When it's installed, tell me how to check it works in game
+  and how to uninstall.
   ```
 
 - **You are an agent:** read [AGENTS.md](AGENTS.md). It has the facts, the install and verify procedure,
@@ -56,6 +58,7 @@ Full frames: [TAA](docs/img/acu-taa.jpg) / [DLAA](docs/img/acu-dlaa.jpg) / [DLAA
 | Setup | Frame rate in Paris |
 |---|---|
 | Game without mods | 117–137 fps |
+| DLAA without NR | about 105 fps (Saint-Denis market) |
 | DLAA + DLSS 5 NR at full resolution | 60–70 fps (about 58 in cutscenes) |
 | DLAA + DLSS 5 NR at 67% NR resolution (default) | about 94 fps |
 
@@ -66,7 +69,7 @@ times. Frames were captured at different moments, so treat these as rough number
 
 - Assassin's Creed Unity 1.5.1, Steam. The installer warns on a different `ACU.exe`; the hook finds shaders by hash.
 - An NVIDIA RTX GPU.
-- Your own `nvngx_dlssnr.dll` 310.9.16. It is not included.
+- Only for Neural Rendering (optional): your own `nvngx_dlssnr.dll` 310.9.16. It is not included.
   - RTX 50: NVIDIA's signed DLL, as shipped by games with DLSS 5 support.
   - RTX 20/30/40: the signed DLL fails there (`0xbad00001`). Build the compatibility DLL from it with
     [openNR](https://github.com/clshortfuse/openNR) (profile `compat-fp16-310.9.16`). Its output (SHA-256
@@ -77,14 +80,18 @@ times. Frames were captured at different moments, so treat these as rough number
 
 1. Download the release zip and extract it anywhere outside the game folder.
 2. Close the game.
-3. Run `INSTALL.cmd` and paste the path to your `nvngx_dlssnr.dll`, or in PowerShell:
+3. Run `INSTALL.cmd`. Press Enter for DLAA only, or paste the path to your `nvngx_dlssnr.dll` to add Neural
+   Rendering. In PowerShell:
 
    ```powershell
-   .\acu-dlss.ps1 install -NrDll "C:\path\to\nvngx_dlssnr.dll"
+   .\acu-dlss.ps1 install                                          # DLAA only
+   .\acu-dlss.ps1 install -NrDll "C:\path\to\nvngx_dlssnr.dll"     # DLAA + DLSS 5 Neural Rendering
    ```
 
-The installer finds the game through Steam (or takes `-GamePath`), copies the files from `payload\`, downloads the
-RenoDX DLSS 5 add-on and NVIDIA's `nvngx_dlss.dll` and checks their SHA-256, and copies your NR DLL. In
+The installer finds the game through Steam (or takes `-GamePath`), copies the files from `payload\`, downloads
+NVIDIA's `nvngx_dlss.dll` and checks its SHA-256. With `-NrDll` it also downloads the RenoDX DLSS 5 add-on (SHA-256
+checked) and copies your NR DLL. `.\acu-dlss.ps1 nr-on -NrDll <path>` and `nr-off` add or remove Neural Rendering
+later (game closed). In
 `Documents\Assassin's Creed Unity\ACU.ini` it sets `AntiAliasingMode=1` (FXAA, required) and `WindowMode=1`
 (borderless: in exclusive fullscreen one Alt-Tab halves the frame rate for the rest of the session, with or without
 mods). It stops if any of its files is already in the game folder.
@@ -96,7 +103,7 @@ Keep anti-aliasing on **FXAA** in the graphics menu: it is the only mode with th
 
 ## Use
 
-- **F6** turns DLSS 5 Neural Rendering on and off in game.
+- **F6** turns DLSS 5 Neural Rendering on and off in game (when NR is installed).
 - `acu-hook.cfg` in the game folder is reread about once a second:
 
 | Key | Default | Effect |
@@ -109,7 +116,7 @@ Keep anti-aliasing on **FXAA** in the graphics menu: it is the only mode with th
 
 Leave `jitter`, `jx`, `jy`, `mask` and `debug` as they are.
 
-DLSS 5 settings live in `ReShade.ini`, section `[RenoDX.DLSS5]`. The shipped values: `NRPreset=2` (the newer model);
+With NR installed, DLSS 5 settings live in `ReShade.ini`, section `[RenoDX.DLSS5]`. The shipped values: `NRPreset=2` (the newer model);
 `NRResolutionScale=0.667`, which runs NR at 67% resolution (about 94 instead of 70 fps, with roughly 5% less
 detail; 1 is full resolution, 0.5 makes cloth visibly soft); `NRLookMode=1`, `NRLookHalo=1`,
 `NRLookHaloBrightSide=0`, which remove a halo NR draws around heads; and `NRLookShadows=0.7` with
