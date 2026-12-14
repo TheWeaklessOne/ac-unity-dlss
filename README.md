@@ -1,30 +1,20 @@
-# AC Unity DLSS: DLAA and DLSS 5 Neural Rendering for Assassin's Creed Unity
+# AC Unity DLSS
 
-Assassin's Creed Unity (2014, AnvilNext, DirectX 11) has no DLSS or FSR. This mod replaces the game's TAA with DLAA
-fed by the game's own depth and camera and adds real motion vectors for characters. DLSS 5 Neural Rendering on top is
-optional: install without it for plain DLAA, or add it later. Everything happens before the UI is drawn, so the HUD
-never goes through DLSS.
+This mod replaces TAA in Assassin’s Creed Unity with NVIDIA DLAA using the game’s depth data and character motion.
+DLSS 5 Neural Rendering is optional. **Experimental · Windows · RTX · single-player only.**
+
+**Ask your agent**
+
+```text
+Install AC Unity DLSS v0.2.0. Check compatibility, ask before replacing mods, verify and show how to uninstall. Use the agent guide at https://github.com/TheWeaklessOne/ac-unity-dlss/releases/tag/v0.2.0
+```
+
+**[Install manually](#install)** — Close the game, extract the [v0.2.0 ZIP](https://github.com/TheWeaklessOne/ac-unity-dlss/releases/download/v0.2.0/AC-Unity-DLSS-v0.2.0.zip) outside the game folder and run `INSTALL.cmd`.
+Press Enter for DLAA. Check `dlss5-feed.log` for `feature ready` after a minute in Paris.
+
+**[Agent guide](AGENTS.md)** · [Requirements](#requirements) · [Update or remove](#update-or-remove) · [Report a bug](#issues-and-contributions)
 
 Also on Nexus Mods: [AC Unity DLSS](https://www.nexusmods.com/assassinscreedunity/mods/533). Companion pack: [HD UI Icons and Hair](https://www.nexusmods.com/assassinscreedunity/mods/534) (AI-upscaled interface and hair textures).
-
-Status: **experimental**. Single-player only. Tested on one PC (see [Tested on](#tested-on)).
-
-## Three ways in
-
-- **Install it yourself:** follow [Install](#install) below.
-- **Let your AI agent install it:** paste this into Claude Code, Codex or any agent that can run PowerShell on your PC:
-
-  ```text
-  Install the AC Unity DLSS mod from https://github.com/TheWeaklessOne/ac-unity-dlss on this PC.
-  Download the latest release zip, read AGENTS.md in it, and follow its install procedure:
-  run the preflight checks and ask me before removing any existing ReShade or DLSS files.
-  Ask me whether I want DLSS 5 Neural Rendering; if yes, ask for the path to my nvngx_dlssnr.dll,
-  otherwise install DLAA only. When it's installed, tell me how to check it works in game
-  and how to uninstall.
-  ```
-
-- **You are an agent:** read [AGENTS.md](AGENTS.md). It has the facts, the install and verify procedure,
-  troubleshooting and safety rules.
 
 ## What is different from other ACU DLSS mods
 
@@ -78,7 +68,8 @@ times. Frames were captured at different moments, so treat these as rough number
 
 ## Install
 
-1. Download the release zip and extract it anywhere outside the game folder.
+1. Download [`AC-Unity-DLSS-v0.2.0.zip`](https://github.com/TheWeaklessOne/ac-unity-dlss/releases/download/v0.2.0/AC-Unity-DLSS-v0.2.0.zip) from the [v0.2.0 prerelease](https://github.com/TheWeaklessOne/ac-unity-dlss/releases/tag/v0.2.0).
+   Check its [SHA-256](https://github.com/TheWeaklessOne/ac-unity-dlss/releases/download/v0.2.0/AC-Unity-DLSS-v0.2.0.zip.sha256) before extracting outside the game folder. GitHub’s source archives omit the built mod.
 2. Close the game.
 3. Run `INSTALL.cmd`. Press Enter for DLAA only, or paste the path to your `nvngx_dlssnr.dll` to add Neural
    Rendering. In PowerShell:
@@ -96,10 +87,15 @@ later (game closed). In
 (borderless: in exclusive fullscreen one Alt-Tab halves the frame rate for the rest of the session, with or without
 mods). It stops if any of its files is already in the game folder.
 
-`UNINSTALL.cmd` removes exactly what the installer wrote and restores the two `ACU.ini` values. After an uninstall
-pick your anti-aliasing again in the options.
-
 Keep anti-aliasing on **FXAA** in the graphics menu: it is the only mode with the TAA pass the hook replaces.
+
+## Update or remove
+
+To upgrade from [v0.1.0](https://github.com/TheWeaklessOne/ac-unity-dlss/releases/tag/v0.1.0), keep the old folder and your NR DLL if you use it.
+Close the game. Back up your edited `acu-hook.cfg` and `ReShade.ini`.
+Run `UNINSTALL.cmd` from the installed version’s folder to restore the two saved `ACU.ini` values. Check any warnings about files left behind. If you’re removing the mod permanently, select your preferred anti-aliasing mode in the game.
+For an update or rollback, extract the desired version into a fresh folder and follow its own install guide.
+Reapply custom settings selectively. Run `.\acu-dlss.ps1 status` in PowerShell to check the installed version.
 
 ## Use
 
@@ -157,6 +153,17 @@ ReShade 6.8.0 add-on headers into `build\`). The patched DLSS5-Feeder add-on is 
 | `src\acu_guard.cpp` | the ACUFixes address-space guard |
 | `src\DLSS5_Feed.fx` | builds DLSS guides (motion, depth, mask) from the textures the hook publishes |
 | `src\dlss5-feed.patch` | jitter and handshake exports for DLSS5-Feeder |
+
+## Issues and contributions
+
+[Search existing reports](https://github.com/TheWeaklessOne/ac-unity-dlss/issues?q=is%3Aissue) before [opening an issue](https://github.com/TheWeaklessOne/ac-unity-dlss/issues/new).
+Include the mod version, game build and store, GPU and driver, rendering mode, steps to reproduce,
+and what you expected and saw. Share only relevant lines from `acu-hook.log` and `dlss5-feed.log`.
+Remove usernames and personal paths.
+
+For a fix, fork the repo, branch from `main`, [build](#build) and follow the [test instructions](AGENTS.md#develop-and-release).
+Open a focused PR against `main` with the issue link, what changed and what you tested. Distinguish scratch installs
+from in-game tests. Leave game files and NVIDIA DLLs out of the PR.
 
 ## Credits
 

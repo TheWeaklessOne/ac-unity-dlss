@@ -3,6 +3,16 @@
 Operating notes for AI agents that install, troubleshoot, review or develop this project. Humans: start at
 [README.md](README.md).
 
+## Get the v0.2.0 build
+
+Use the [v0.2.0 prerelease](https://github.com/TheWeaklessOne/ac-unity-dlss/releases/tag/v0.2.0). GitHub’s latest stable release endpoint skips prereleases.
+Download [`AC-Unity-DLSS-v0.2.0.zip`](https://github.com/TheWeaklessOne/ac-unity-dlss/releases/download/v0.2.0/AC-Unity-DLSS-v0.2.0.zip) and [its checksum](https://github.com/TheWeaklessOne/ac-unity-dlss/releases/download/v0.2.0/AC-Unity-DLSS-v0.2.0.zip.sha256).
+In PowerShell, compare `(Get-FileHash .\AC-Unity-DLSS-v0.2.0.zip -Algorithm SHA256).Hash` with the first field
+of the checksum file, ignoring case. Stop on mismatch. Extract outside the game folder, open `AC-Unity-DLSS\`
+and check that `manifest.json` reports `0.2.0`. Run the following commands there in Windows PowerShell 5.1 or PowerShell 7.
+
+In the original ZIP and source tag, `AGENTS.md` incorrectly lists v0.1.0. The manifest and installer identify v0.2.0.
+
 ## What this is
 
 A mod for **Assassin's Creed Unity** (PC, Steam app 289650; AnvilNext, DirectX 11) that replaces the game's TAA with
@@ -16,7 +26,7 @@ on top, all before the UI is drawn.
   plain DLAA (verified in game: `feature ready: 2560x1440 DLAA` with no `nvngx_dlssnr.dll`, about 105 fps).
 - `acu-guard.addon64` (this project) keeps ACUFixes' code caves within rel32 reach of `ACU.exe`. Harmless without
   ACUFixes.
-- Single-player only. Status: experimental, v0.1.0. Verified on one PC: Windows 11, RTX 4080 Super, 2560x1440,
+- Single-player only. Status: experimental, v0.2.0. Verified on one PC: Windows 11, RTX 4080 Super, 2560x1440,
   Steam build 1.5.1.
 
 ## Facts an installer needs
@@ -49,6 +59,14 @@ on top, all before the UI is drawn.
      `N: patched … skin … psfail 0` lines.
    - `dlss5-feed.log` has `feature ready: <width>x<height> DLAA`.
    - With NR installed, F6 toggles Neural Rendering in game; `enabled=0` in `acu-hook.cfg` brings back the game's TAA within ~1 s.
+
+## Update or roll back
+
+Check `.\acu-dlss.ps1 status` first. If the requested version is already present, verify it in place.
+To change only Neural Rendering, use `nr-on` or `nr-off` below without reinstalling.
+For a version change or reinstall, confirm removal with the user, close the game and follow [Update or remove](README.md#update-or-remove).
+Keep the previous package and settings for rollback. Stop on unexpected leftovers. After reinstalling,
+check the version with `status` and repeat the in-game checks above. Report any checks still pending.
 
 ## Operate
 
@@ -96,10 +114,19 @@ Do not change `PerformanceMode` in `ReShade.ini`: with it on, the DLSS guides st
 
 TAA shader hashes are in `k_taa[]` in `acu_hook.cpp`; a game patch that changes them stops the hook.
 
+## Issues and contributions
+
+Follow [Issues and contributions](README.md#issues-and-contributions). Check both open and closed issues
+and [pull requests](https://github.com/TheWeaklessOne/ac-unity-dlss/pulls?q=is%3Apr) first. Reproduce the problem where possible.
+Keep logs private until redacted. Submit only when the user requests it.
+
 ## Develop and release
 
 - Build: `build.cmd` (VS 2022+ C++ x64; downloads ReShade 6.8.0 add-on headers). The Feeder is built separately.
 - Test install/uninstall on a scratch folder with a copy of `ACU.exe` and `-IniPath <copy of ACU.ini>`.
 - Release: update `manifest.json` hashes and `version`, zip `payload`, `licenses`, `acu-dlss.ps1`, `manifest.json`,
   `INSTALL.cmd`, `UNINSTALL.cmd`, `LICENSE`, `README.md`, `AGENTS.md`, attach with a `.sha256` to a GitHub release.
+- Before tagging, check that the commit contains the guide, the manifest version matches the tag and all
+  download links name the intended release assets. Package the docs from that commit. Check the ZIP contents,
+  checksum and install steps against the published assets. Link the matching guide in the release notes.
 - Commits use the GitHub noreply address.
